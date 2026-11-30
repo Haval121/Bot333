@@ -1,4 +1,3 @@
-import asyncio
 import re
 from pyrogram import Client, filters
 from pyrogram.enums import MessageEntityType
@@ -6,105 +5,85 @@ from pyrogram.types import Message
 
 API_ID = 36234377
 API_HASH = "5e199e2ae89cc1c42a6a4853951ff98f"
-BOT_TOKEN = "8725595567:AAE1HraYPAEmwDKCA0qt-RgSArzrZ4Poujc"
+BOT_TOKEN = "9285144246:AAFPmV1oXixVGh-EDIFEOYxKAp4I_jkUKHI"
 
-SPECIAL_CHATS = {
-    -1003822192992,
-    -1004340830921,
-    -1004492114341,
-}
+# تەنها لینکەکانی t.me/+... (پرایڤەت) و t.me/... (پەبلیک) ڕێگەپێدراون
+ALLOWED_TME_PATTERN = re.compile(
+    r"^(?:https?://)?(?:www\.)?t\.me/(?:\+[A-Za-z0-9_-]+|[A-Za-z0-9_]+/?)(?:[?#]\S*)?$",
+    re.IGNORECASE,
+)
 
-FORWARD_USER_ID = 8734106005
-
-LINK_PATTERN = re.compile(r"https?://\S+|t\.me/\S+|www\.\S+|@\w+")
+# پشکنینی هەر لینکێک یان @mention لە ناو دەق و کاپشن
+ANY_LINK_PATTERN = re.compile(
+    r"(?:https?://\S+|www\.\S+|t\.me/\S+|@\w+)",
+    re.IGNORECASE,
+)
 
 app = Client(
-    "group_helper_bot",
+    "link_filter_bot",
     api_id=API_ID,
     api_hash=API_HASH,
     bot_token=BOT_TOKEN,
 )
 
 
-def has_link(message: Message) -> bool:
+def is_allowed_tme_link(url: str) -> bool:
+    cleaned = url.strip().rstrip(".,!?)];'\"")
+    return bool(ALLOWED_TME_PATTERN.match(cleaned))
+
+
+def has_disallowed_link(message: Message) -> bool:
     content = message.text or message.caption or ""
-    if LINK_PATTERN.search(content):
-        return True
+
+    # ١. پشکنینی لینک و @mention لە ناو دەق یان کاپشن
+    for match in ANY_LINK_PATTERN.finditer(content):
+        token = match.group(0).strip().rstrip(".,!?)];'\"")
+        # ئەگەر لینکەکە t.me بوو، بزانە پرایڤەت یان پەبلیکی ڕێگەپێدراوە
+        if re.match(r"^(?:https?://)?(?:www\.)?t\.me/", token, re.IGNORECASE):
+            if not is_allowed_tme_link(token):
+                return True
+        else:
+            # هەر لینکێکی تر (وەک یوتیوب، ئینستاگرام، تیکتۆک، سایت، یان @username) قەدەغەیە
+            return True
+
+    # ٢. پشکنینی Entities (لینکە شاراوەکان یان URLـەکان)
     entities = (message.entities or []) + (message.caption_entities or [])
     for entity in entities:
-        if entity.type in (
-            MessageEntityType.TEXT_LINK,
-            MessageEntityType.URL,
-            MessageEntityType.MENTION,
-        ):
+        if entity.type == MessageEntityType.TEXT_LINK and entity.url:
+            if not is_allowed_tme_link(entity.url):
+                return True
+        elif entity.type == MessageEntityType.URL:
+            url_text = content[entity.offset : entity.offset + entity.length]
+            if not is_allowed_tme_link(url_text):
+                return True
+        elif entity.type == MessageEntityType.MENTION:
+            # @usernameـەکان وەک لینکە قەدەغەکراوەکان مامەڵەیان لەگەڵ دەکرێت
             return True
+
+    # ٣. پشکنینی دوگمەکانی ناو نامە (Inline Buttons)
     if message.reply_markup and getattr(message.reply_markup, "inline_keyboard", None):
         for row in message.reply_markup.inline_keyboard:
             for button in row:
-                if getattr(button, "url", None) or getattr(button, "callback_data", None):
+                btn_url = getattr(button, "url", None)
+                if btn_url:
+                    if not is_allowed_tme_link(btn_url):
+                        return True
+                elif getattr(button, "callback_data", None):
                     return True
+
     return False
-
-
-async def delete_after_delay(
-    client: Client, message: Message, delay: int, forward_to: int | None = None
-):
-    await asyncio.sleep(delay)
-    try:
-        if forward_to is not None:
-            if message.video:
-                await client.send_video(forward_to, message.video.file_id)
-            elif message.photo:
-                await message.forward(forward_to)
-    except Exception:
-        pass
-    try:
-        await message.delete()
-    except Exception:
-        pass
 
 
 @app.on_message(filters.private & filters.command("start"))
 async def start_command(client: Client, message: Message):
-    text = (
-        "بەخێر بێ بۆ بۆتی هاوکاری گرپ تەنها لە گروپکەت بمکە بە ئەدمین خۆم ئەو کارانەت بۆ دەکەم 👇\n\n"
-        "1 سڕینەوەی ڤیدۆ دوای 2 دەقە \n\n"
-        "2 سڕینەوەی وێنە دوای 2 دەقە \n\n"
-        "3 سڕینەوەی هەموو لینکێک \n\n"
-        "4 سڕینەوەی نامەی جۆین بونی گروپ"
+    await message.reply_text(
+        "بەخێر بێیت! بمکە بە ئەدمین لە گروپەکەت؛ هەموو لینکێک دەسڕمەوە جگە لە لینکەکانی t.me/+ (پرایڤەت) و t.me/ (پەبلیک)."
     )
-    await message.reply_text(text)
-
-
-@app.on_message(filters.group & filters.new_chat_members)
-async def delete_join_message(client: Client, message: Message):
-    try:
-        await message.delete()
-    except Exception:
-        pass
-
-
-@app.on_message(filters.group & (filters.video | filters.photo))
-async def handle_media(client: Client, message: Message):
-    if has_link(message):
-        try:
-            await message.delete()
-        except Exception:
-            pass
-        return
-    if message.chat.id in SPECIAL_CHATS:
-        asyncio.create_task(
-            delete_after_delay(client, message, 180, forward_to=FORWARD_USER_ID)
-        )
-    else:
-        asyncio.create_task(
-            delete_after_delay(client, message, 120, forward_to=None)
-        )
 
 
 @app.on_message(filters.group)
-async def handle_links(client: Client, message: Message):
-    if has_link(message):
+async def filter_links(client: Client, message: Message):
+    if has_disallowed_link(message):
         try:
             await message.delete()
         except Exception:

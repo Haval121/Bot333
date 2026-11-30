@@ -6,7 +6,6 @@ from pyrogram.types import Message
 API_ID = 36234377
 API_HASH = "5e199e2ae89cc1c42a6a4853951ff98f"
 BOT_TOKEN = "9285144246:AAFPmV1oXixVGh-EDIFEOYxKAp4I_jkUKHI"
-
 ALLOWED_TME_PATTERN = re.compile(
     r"^(?:https?://)?(?:www\.)?t\.me/(?:\+[A-Za-z0-9_-]+|[A-Za-z0-9_]+/?)(?:[?#]\S*)?$",
     re.IGNORECASE,
@@ -15,6 +14,12 @@ ALLOWED_TME_PATTERN = re.compile(
 ANY_LINK_PATTERN = re.compile(
     r"(?:https?://\S+|www\.\S+|t\.me/\S+|@\w+)",
     re.IGNORECASE,
+)
+
+BLOCKED_PHRASES = (
+    "here",
+    "great videos for 18+",
+    "try watching",
 )
 
 app = Client(
@@ -32,6 +37,10 @@ def is_allowed_tme_link(url: str) -> bool:
 
 def has_disallowed_link(message: Message) -> bool:
     content = message.text or message.caption or ""
+    lower_content = content.lower()
+
+    if any(phrase in lower_content for phrase in BLOCKED_PHRASES):
+        return True
 
     for match in ANY_LINK_PATTERN.finditer(content):
         token = match.group(0).strip().rstrip(".,!?)];'\"")

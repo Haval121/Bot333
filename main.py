@@ -102,6 +102,11 @@ def add_group(chat_id: int, chat_type: ChatType | None) -> None:
             print(f"گروپی نوێ زیاد کرا: {chat_id}")
 
 
+@app.on_message(filters.command("start"))
+async def start_command(_, message):
+    await message.reply_text("تکایە زیادم کە بۆ گروپکەت 🥹\n@Nergz6_bot")
+
+
 @app.on_message(filters.group)
 async def track_group_message(_, message):
     add_group(message.chat.id, message.chat.type)
@@ -158,32 +163,5 @@ async def send_to_single_group(chat_id: int) -> None:
             break
         except FloodWait as e:
             print(f"FloodWait بۆ {e.value} چرکە...")
-            await asyncio.sleep(e.value + 1)
-        except Exception as err:
-            print(f"هەڵە لە فۆرواردکردن بۆ {chat_id}: {err}")
-            break
-
-
-async def send_to_all_groups():
-    while True:
-        if not known_groups:
-            print("هیچ گروپێک تۆمار نەکراوە. نامەیەک یان /start لە گروپەکان بنێرە.")
-        else:
-            print(f"دەستپێکردنی فۆرواردکردن لە یەک کاتدا بۆ {len(known_groups)} گروپ...")
-            await asyncio.gather(
-                *(send_to_single_group(chat_id) for chat_id in list(known_groups))
-            )
-
-        await asyncio.sleep(INTERVAL_SECONDS)
-
-
-async def main():
-    await app.start()
-    print("بۆتەکە بە سەرکەوتوویی کار دەکات...")
-    asyncio.create_task(send_to_all_groups())
-    await asyncio.Event().wait()
-
-
-if __name__ == "__main__":
-    app.run(main())
-    
+            await asyncio.sleep(
+            

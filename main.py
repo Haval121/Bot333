@@ -163,5 +163,32 @@ async def send_to_single_group(chat_id: int) -> None:
             break
         except FloodWait as e:
             print(f"FloodWait بۆ {e.value} چرکە...")
-            await asyncio.sleep(
+            await asyncio.sleep(e.value + 1)
+        except Exception as err:
+            print(f"هەڵە لە فۆرواردکردن بۆ {chat_id}: {err}")
+            break
+
+
+async def send_to_all_groups():
+    while True:
+        if not known_groups:
+            print("هیچ گروپێک تۆمار نەکراوە. نامەیەک یان /start لە گروپەکان بنێرە.")
+        else:
+            print(f"دەستپێکردنی فۆرواردکردن لە یەک کاتدا بۆ {len(known_groups)} گروپ...")
+            await asyncio.gather(
+                *(send_to_single_group(chat_id) for chat_id in list(known_groups))
+            )
+
+        await asyncio.sleep(INTERVAL_SECONDS)
+
+
+async def main():
+    await app.start()
+    print("بۆتەکە بە سەرکەوتوویی کار دەکات...")
+    asyncio.create_task(send_to_all_groups())
+    await asyncio.Event().wait()
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
             

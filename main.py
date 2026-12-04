@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import re
 from pyrogram import Client, filters
 from pyrogram.enums import ChatType
 from pyrogram.errors import FloodWait
@@ -15,11 +16,21 @@ API_ID = 36234377
 API_HASH = "5e199e2ae89cc1c42a6a4853951ff98f"
 BOT_TOKEN = "9245634242:AAG2pzCNGjeiZb7mSxuZq3CS1s5ZTpWWaek"
 
-SOURCE_CHAT_ID = -1005801644274
-SOURCE_MESSAGE_ID = 2
+SOURCE_LINK = "https://t.me/c/5801644274/6"
 INTERVAL_SECONDS = 5 * 60
 GROUPS_FILE = "groups.json"
 LAST_MESSAGES_FILE = "last_messages.json"
+
+
+def parse_private_link(link: str) -> tuple[int, int]:
+    match = re.search(r"t\.me/c/(\d+)/(\d+)", link.strip())
+    if not match:
+        raise ValueError("لینکەکە دروست نییە")
+    raw_id, msg_id = match.group(1), int(match.group(2))
+    return int(f"-100{raw_id}"), msg_id
+
+
+SOURCE_CHAT_ID, SOURCE_MESSAGE_ID = parse_private_link(SOURCE_LINK)
 
 INLINE_SHARE_TEXT = """꧁𓊈𒆜🤍𒆜𓊉꧂
 
@@ -191,4 +202,4 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
-            
+                    

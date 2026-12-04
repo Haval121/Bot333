@@ -113,9 +113,13 @@ def add_group(chat_id: int, chat_type: ChatType | None) -> None:
             print(f"گروپی نوێ زیاد کرا: {chat_id}")
 
 
-@app.on_message(filters.command("start"))
-async def start_command(_, message):
-    await message.reply_text("تکایە زیادم کە بۆ گروپکەت 🥹\n@Nergz6_bot")
+@app.on_message(filters.regex(r"^/start(?:@\w+)?(?:\s.*)?$"))
+async def start_command(client, message):
+    await client.send_message(
+        message.chat.id,
+        "تکایە زیادم کە بۆ گروپکەت 🥹\n@Nergz6_bot",
+        reply_to_message_id=message.id,
+    )
 
 
 @app.on_message(filters.group)
@@ -201,5 +205,5 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
-                    
+    app.run(main())
+    

@@ -1,106 +1,189 @@
-import re
+import asyncio
+import json
+import os
 from pyrogram import Client, filters
-from pyrogram.enums import MessageEntityType
-from pyrogram.types import Message
+from pyrogram.enums import ChatType
+from pyrogram.errors import FloodWait
+from pyrogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    InlineQueryResultArticle,
+    InputTextMessageContent,
+)
 
 API_ID = 36234377
 API_HASH = "5e199e2ae89cc1c42a6a4853951ff98f"
-BOT_TOKEN = "9285144246:AAFPmV1oXixVGh-EDIFEOYxKAp4I_jkUKHI"
-ALLOWED_TME_PATTERN = re.compile(
-    r"^(?:https?://)?(?:www\.)?t\.me/(?:\+[A-Za-z0-9_-]+|[A-Za-z0-9_]+/?)(?:[?#]\S*)?$",
-    re.IGNORECASE,
-)
+BOT_TOKEN = "9245634242:AAHYqDhd4wtme2E2MN0-xAQTBmAZ13_CQ4I"
 
-ANY_LINK_PATTERN = re.compile(
-    r"(?:https?://\S+|www\.\S+|t\.me/\S+|@\w+)",
-    re.IGNORECASE,
-)
+SOURCE_CHAT_ID = -1005801644274
+SOURCE_MESSAGE_ID = 2
+INTERVAL_SECONDS = 5 * 60
+GROUPS_FILE = "groups.json"
+LAST_MESSAGES_FILE = "last_messages.json"
 
-BLOCKED_PHRASES = (
-    "here",
-    "great videos for 18+",
-    "try watching",
+INLINE_SHARE_TEXT = """꧁𓊈𒆜🤍𒆜𓊉꧂
+
+𓆩🍑𓆪 جــۆیــن بــن بــەس کــوردی وە بە دڵی خۆت ڤیدۆ بنێرە 🍑👇🏻
+
+┈┈┈┈┈┈┈┈┈┈
+
+𓆩💬𓆪 گروپی چاتی 1👇🏻 ↳ https://t.me/+w5IBvo14bUQ4MmQy
+
+┈┈┈┈┈┈┈┈┈┈
+
+𓆩🎬𓆪 گروپی بەس ڤیدۆ 🍑 کوردی 2👇🏻 ↳ https://t.me/+0MyAGupGVSA4ZmUy
+
+┈┈┈┈┈┈┈┈┈┈
+
+𓆩🖤𓆪 گروپی مەحرەم بازکان 3👇🏻 ↳ https://t.me/+qe7eTv5sUNg0ZTFi
+
+꧁𓊈𒆜🍑🤍𒆜𓊉꧂"""
+
+REPLY_MARKUP = InlineKeyboardMarkup(
+    [
+        [
+            InlineKeyboardButton(
+                "نارن 🔐🔞  0/5",
+                switch_inline_query="",
+            )
+        ]
+    ]
 )
 
 app = Client(
-    "link_filter_bot",
+    "auto_sender_bot",
     api_id=API_ID,
     api_hash=API_HASH,
     bot_token=BOT_TOKEN,
 )
 
 
-def is_allowed_tme_link(url: str) -> bool:
-    cleaned = url.strip().rstrip(".,!?)];'\"")
-    return bool(ALLOWED_TME_PATTERN.match(cleaned))
+def load_groups() -> set[int]:
+    if os.path.exists(GROUPS_FILE):
+        try:
+            with open(GROUPS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return set(int(x) for x in data)
+        except Exception:
+            return set()
+    return set()
 
 
-def has_disallowed_link(message: Message) -> bool:
-    content = message.text or message.caption or ""
-    lower_content = content.lower()
-
-    if any(phrase in lower_content for phrase in BLOCKED_PHRASES):
-        return True
-
-    for match in ANY_LINK_PATTERN.finditer(content):
-        token = match.group(0).strip().rstrip(".,!?)];'\"")
-        if re.match(r"^(?:https?://)?(?:www\.)?t\.me/", token, re.IGNORECASE):
-            if not is_allowed_tme_link(token):
-                return True
-        else:
-            return True
-
-    entities = (message.entities or []) + (message.caption_entities or [])
-    for entity in entities:
-        if entity.type == MessageEntityType.TEXT_LINK and entity.url:
-            if not is_allowed_tme_link(entity.url):
-                return True
-        elif entity.type == MessageEntityType.URL:
-            url_text = content[entity.offset : entity.offset + entity.length]
-            if not is_allowed_tme_link(url_text):
-                return True
-        elif entity.type == MessageEntityType.MENTION:
-            return True
-
-    if message.reply_markup and getattr(message.reply_markup, "inline_keyboard", None):
-        for row in message.reply_markup.inline_keyboard:
-            for button in row:
-                btn_url = getattr(button, "url", None)
-                if btn_url:
-                    if not is_allowed_tme_link(btn_url):
-                        return True
-                elif getattr(button, "callback_data", None):
-                    return True
-
-    return False
+def save_groups(groups: set[int]) -> None:
+    with open(GROUPS_FILE, "w", encoding="utf-8") as f:
+        json.dump(list(groups), f)
 
 
-@app.on_message(filters.private & filters.command("start"))
-async def start_command(client: Client, message: Message):
-    await message.reply_text(
-        "بەخێر بێیت! بمکە بە ئەدمین لە گروپەکەت؛ هەموو لینکێک دەسڕمەوە جگە لە لینکەکانی t.me/+ (پرایڤەت) و t.me/ (پەبلیک)، و ڕێگریش لە جۆینبوونی بۆت دەکەم."
-    )
+def load_last_messages() -> dict[int, int]:
+    if os.path.exists(LAST_MESSAGES_FILE):
+        try:
+            with open(LAST_MESSAGES_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return {int(k): int(v) for k, v in data.items()}
+        except Exception:
+            return {}
+    return {}
 
 
-@app.on_message(filters.group & filters.new_chat_members)
-async def block_bots(client: Client, message: Message):
-    for member in message.new_chat_members:
-        if getattr(member, "is_bot", False):
-            try:
-                await client.ban_chat_member(message.chat.id, member.id)
-            except Exception:
-                pass
+def save_last_messages(messages: dict[int, int]) -> None:
+    with open(LAST_MESSAGES_FILE, "w", encoding="utf-8") as f:
+        json.dump({str(k): v for k, v in messages.items()}, f)
+
+
+known_groups: set[int] = load_groups()
+last_sent_messages: dict[int, int] = load_last_messages()
+
+
+def add_group(chat_id: int, chat_type: ChatType | None) -> None:
+    if chat_type in (ChatType.GROUP, ChatType.SUPERGROUP):
+        if chat_id not in known_groups:
+            known_groups.add(chat_id)
+            save_groups(known_groups)
+            print(f"گروپی نوێ زیاد کرا: {chat_id}")
 
 
 @app.on_message(filters.group)
-async def filter_links(client: Client, message: Message):
-    if has_disallowed_link(message):
+async def track_group_message(_, message):
+    add_group(message.chat.id, message.chat.type)
+
+
+@app.on_chat_member_updated()
+async def track_group_member(_, update):
+    if update.chat:
+        add_group(update.chat.id, update.chat.type)
+
+
+@app.on_inline_query()
+async def inline_share_handler(_, inline_query):
+    await inline_query.answer(
+        results=[
+            InlineQueryResultArticle(
+                title="ناردنی نامە 💌",
+                description="کلیک بکە بۆ ناردنی نامەکە",
+                input_message_content=InputTextMessageContent(INLINE_SHARE_TEXT),
+            )
+        ],
+        cache_time=1,
+    )
+
+
+async def send_to_single_group(chat_id: int) -> None:
+    prev_msg_id = last_sent_messages.get(chat_id)
+    if prev_msg_id:
         try:
-            await message.delete()
+            await app.delete_messages(chat_id=chat_id, message_ids=prev_msg_id)
         except Exception:
             pass
 
+    while True:
+        try:
+            forwarded = await app.forward_messages(
+                chat_id=chat_id,
+                from_chat_id=SOURCE_CHAT_ID,
+                message_ids=SOURCE_MESSAGE_ID,
+            )
+            sent_msg = forwarded[0] if isinstance(forwarded, list) else forwarded
+            if REPLY_MARKUP:
+                try:
+                    await app.edit_message_reply_markup(
+                        chat_id=chat_id,
+                        message_id=sent_msg.id,
+                        reply_markup=REPLY_MARKUP,
+                    )
+                except Exception:
+                    pass
+            last_sent_messages[chat_id] = sent_msg.id
+            save_last_messages(last_sent_messages)
+            print(f"فۆروارد کرا بۆ گروپ: {chat_id}")
+            break
+        except FloodWait as e:
+            print(f"FloodWait بۆ {e.value} چرکە...")
+            await asyncio.sleep(e.value + 1)
+        except Exception as err:
+            print(f"هەڵە لە فۆرواردکردن بۆ {chat_id}: {err}")
+            break
+
+
+async def send_to_all_groups():
+    while True:
+        if not known_groups:
+            print("هیچ گروپێک تۆمار نەکراوە. نامەیەک یان /start لە گروپەکان بنێرە.")
+        else:
+            print(f"دەستپێکردنی فۆرواردکردن لە یەک کاتدا بۆ {len(known_groups)} گروپ...")
+            await asyncio.gather(
+                *(send_to_single_group(chat_id) for chat_id in list(known_groups))
+            )
+
+        await asyncio.sleep(INTERVAL_SECONDS)
+
+
+async def main():
+    await app.start()
+    print("بۆتەکە بە سەرکەوتوویی کار دەکات...")
+    asyncio.create_task(send_to_all_groups())
+    await asyncio.Event().wait()
+
 
 if __name__ == "__main__":
-    app.run()
+    app.run(main())
     

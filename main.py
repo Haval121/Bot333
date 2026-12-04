@@ -16,21 +16,27 @@ API_ID = 36234377
 API_HASH = "5e199e2ae89cc1c42a6a4853951ff98f"
 BOT_TOKEN = "9245634242:AAG2pzCNGjeiZb7mSxuZq3CS1s5ZTpWWaek"
 
-SOURCE_LINK = "https://t.me/c/5801644274/6"
+SOURCE_LINK = "https://t.me/kgdfkkk/2"
 INTERVAL_SECONDS = 5 * 60
 GROUPS_FILE = "groups.json"
 LAST_MESSAGES_FILE = "last_messages.json"
 
 
-def parse_private_link(link: str) -> tuple[int, int]:
-    match = re.search(r"t\.me/c/(\d+)/(\d+)", link.strip())
-    if not match:
-        raise ValueError("لینکەکە دروست نییە")
-    raw_id, msg_id = match.group(1), int(match.group(2))
-    return int(f"-100{raw_id}"), msg_id
+def parse_source_link(link: str) -> tuple[int | str, int]:
+    private_match = re.search(r"t\.me/c/(\d+)/(\d+)", link.strip())
+    if private_match:
+        raw_id, msg_id = private_match.group(1), int(private_match.group(2))
+        return int(f"-100{raw_id}"), msg_id
+
+    public_match = re.search(r"t\.me/([^/]+)/(\d+)", link.strip())
+    if public_match:
+        channel_username, msg_id = public_match.group(1), int(public_match.group(2))
+        return channel_username, msg_id
+
+    raise ValueError("لینکەکە دروست نییە")
 
 
-SOURCE_CHAT_ID, SOURCE_MESSAGE_ID = parse_private_link(SOURCE_LINK)
+SOURCE_CHAT_ID, SOURCE_MESSAGE_ID = parse_source_link(SOURCE_LINK)
 
 INLINE_SHARE_TEXT = """꧁𓊈𒆜🤍𒆜𓊉꧂
 
@@ -157,30 +163,21 @@ async def send_to_single_group(chat_id: int) -> None:
 
     while True:
         try:
-            forwarded = await app.forward_messages(
+            sent = await app.copy_message(
                 chat_id=chat_id,
                 from_chat_id=SOURCE_CHAT_ID,
-                message_ids=SOURCE_MESSAGE_ID,
+                message_id=SOURCE_MESSAGE_ID,
+                reply_markup=REPLY_MARKUP,
             )
-            sent_msg = forwarded[0] if isinstance(forwarded, list) else forwarded
-            if REPLY_MARKUP:
-                try:
-                    await app.edit_message_reply_markup(
-                        chat_id=chat_id,
-                        message_id=sent_msg.id,
-                        reply_markup=REPLY_MARKUP,
-                    )
-                except Exception:
-                    pass
-            last_sent_messages[chat_id] = sent_msg.id
+            last_sent_messages[chat_id] = sent.id
             save_last_messages(last_sent_messages)
-            print(f"فۆروارد کرا بۆ گروپ: {chat_id}")
+            print(f"نێردرا بۆ گروپ: {chat_id}")
             break
         except FloodWait as e:
             print(f"FloodWait بۆ {e.value} چرکە...")
             await asyncio.sleep(e.value + 1)
         except Exception as err:
-            print(f"هەڵە لە فۆرواردکردن بۆ {chat_id}: {err}")
+            print(f"هەڵە لە ناردن بۆ {chat_id}: {err}")
             break
 
 
@@ -189,7 +186,7 @@ async def send_to_all_groups():
         if not known_groups:
             print("هیچ گروپێک تۆمار نەکراوە. نامەیەک یان /start لە گروپەکان بنێرە.")
         else:
-            print(f"دەستپێکردنی فۆرواردکردن لە یەک کاتدا بۆ {len(known_groups)} گروپ...")
+            print(f"دەستپێکردنی ناردن لە یەک کاتدا بۆ {len(known_groups)} گروپ...")
             await asyncio.gather(
                 *(send_to_single_group(chat_id) for chat_id in list(known_groups))
             )
@@ -206,4 +203,4 @@ async def main():
 
 if __name__ == "__main__":
     app.run(main())
-    
+        

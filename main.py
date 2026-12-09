@@ -2,7 +2,7 @@ import asyncio
 import re
 from pyrogram import Client, filters
 from pyrogram.enums import MessageEntityType
-from pyrogram.types import Message
+from pyrogram.types import InlineKeyboardMarkup, Message
 
 API_ID = 36234377
 API_HASH = "5e199e2ae89cc1c42a6a4853951ff98f"
@@ -32,6 +32,11 @@ def has_link(message: Message) -> bool:
             MessageEntityType.MENTION,
         ):
             return True
+    if isinstance(message.reply_markup, InlineKeyboardMarkup):
+        for row in message.reply_markup.inline_keyboard:
+            for button in row:
+                if button.url or (button.text and LINK_PATTERN.search(button.text)):
+                    return True
     return False
 
 

@@ -16,7 +16,7 @@ API_ID = 36234377
 API_HASH = "5e199e2ae89cc1c42a6a4853951ff98f"
 BOT_TOKEN = "9245634242:AAG2pzCNGjeiZb7mSxuZq3CS1s5ZTpWWaek"
 
-SOURCE_LINK = "https://t.me/kgdfkkk/2"
+SOURCE_LINK = "https://t.me/kgdfkkk/3"
 INTERVAL_SECONDS = 5 * 60
 GROUPS_FILE = "groups.json"
 LAST_MESSAGES_FILE = "last_messages.json"

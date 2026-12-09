@@ -14,7 +14,7 @@ from pyrogram.types import (
 
 API_ID = 36234377
 API_HASH = "5e199e2ae89cc1c42a6a4853951ff98f"
-BOT_TOKEN = "9245634242:AAG2pzCNGjeiZb7mSxuZq3CS1s5ZTpWWaek"
+BOT_TOKEN = "9245634242:AAEJU_ndhP0W56tkFM7Si5iwxaGFcTMRee8"
 
 SOURCE_LINK = "https://t.me/kgdfkkk/4"
 INTERVAL_SECONDS = 5 * 60

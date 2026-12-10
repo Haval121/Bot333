@@ -148,5 +148,33 @@ async def handle_private_video_link(client: Client, message: Message):
                     )
                     logging.info(f"Video successfully extracted and sent to user {user_id} via link!")
             except Exception as e:
-                logging.error(f"Error fetching
-                
+                logging.error(f"Error fetching message from link: {e}")
+                try:
+                    await message.reply_text("❌ نەتوانرا ڤیدیۆکە بهێنرێت. دڵنیابەوە لەوەی بۆتەکە ئەدیمنە یان لینکەکە ڕاستە.")
+                except:
+                    pass
+            return
+
+        # 2. ئەگەر کەسەکە ڕاستەوخۆ file_id بنێرێت
+        # (لێرەدا دەتوانین پشکنین بۆ درێژی یان شێوازی file_id بکەین یان ڕاستەوخۆ هەوڵی ناردنی بدەین)
+        if len(text.strip()) > 15 and not " " in text.strip():
+            await asyncio.sleep(DELETE_DELAY)
+            try:
+                await client.send_video(
+                    chat_id=user_id,
+                    video=text.strip(),
+                    caption="🎬 ئەمەش ئەو ڤیدیۆیەی بە `file_id` داوای کردبوو:"
+                )
+                logging.info(f"Video successfully sent to user {user_id} via direct file_id!")
+                return
+            except Exception as e:
+                logging.error(f"Error sending video via file_id: {e}")
+
+    except Exception as e:
+        logging.exception(f"Handler error: {e}")
+
+
+if __name__ == "__main__":
+    print("Private Link Extractor Bot is running...")
+    app.run()
+            

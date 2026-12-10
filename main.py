@@ -10,6 +10,7 @@ API_HASH = "5e199e2ae89cc1c42a6a4853951ff98f"
 TOKEN = "8845722399:AAGnCZQGIzv6Qf1YQ7cmASpS_Mr3xJtLC_g"
 
 DELETE_DELAY = 1  # ١ چرکە چاوەڕوانی
+FOOTER_TEXT = "\n\n꧁༺ نێردراوە لەلایەن ༻꧂\n𓆩 @save_video_kurd_bot 𓆪"
 
 # ڕێسای دۆزینەوەی لینکی تەلەگرام
 TG_LINK_REGEX = re.compile(
@@ -29,6 +30,12 @@ app = Client(
     api_hash=API_HASH,
     bot_token=TOKEN
 )
+
+
+def build_caption(base_caption: str = "") -> str:
+    if base_caption:
+        return f"{base_caption}{FOOTER_TEXT}"
+    return FOOTER_TEXT.lstrip("\n")
 
 
 # وەڵامدانەوەی فەرمانی /start لە چاتی تایبەت لەگەڵ دوگمەکان
@@ -77,7 +84,7 @@ async def handle_group_savebot(client: Client, message: Message):
             return
 
         file_id = replied.video.file_id
-        caption = replied.caption or ""
+        caption = build_caption(replied.caption or "")
 
         await asyncio.sleep(DELETE_DELAY)
 
@@ -139,7 +146,7 @@ async def handle_private_video_link(client: Client, message: Message):
                 target_msg = await client.get_messages(chat_identifier, msg_id)
                 if target_msg and target_msg.video:
                     file_id = target_msg.video.file_id
-                    caption = target_msg.caption or ""
+                    caption = build_caption(target_msg.caption or "")
 
                     await client.send_video(
                         chat_id=user_id,
@@ -156,25 +163,5 @@ async def handle_private_video_link(client: Client, message: Message):
             return
 
         # 2. ئەگەر کەسەکە ڕاستەوخۆ file_id بنێرێت
-        # (لێرەدا دەتوانین پشکنین بۆ درێژی یان شێوازی file_id بکەین یان ڕاستەوخۆ هەوڵی ناردنی بدەین)
-        if len(text.strip()) > 15 and not " " in text.strip():
-            await asyncio.sleep(DELETE_DELAY)
-            try:
-                await client.send_video(
-                    chat_id=user_id,
-                    video=text.strip(),
-                    caption="🎬 ئەمەش ئەو ڤیدیۆیەی بە `file_id` داوای کردبوو:"
-                )
-                logging.info(f"Video successfully sent to user {user_id} via direct file_id!")
-                return
-            except Exception as e:
-                logging.error(f"Error sending video via file_id: {e}")
-
-    except Exception as e:
-        logging.exception(f"Handler error: {e}")
-
-
-if __name__ == "__main__":
-    print("Private Link Extractor Bot is running...")
-    app.run()
-            
+        # (لێرەدا دەتوانین پشکنین بۆ درێژی یان شێوازی file
+        

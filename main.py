@@ -5,7 +5,7 @@ import yt_dlp
 from aiogram import Bot, Dispatcher, F
 from aiogram.types import FSInputFile, Message
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "PUT_YOUR_BOT_TOKEN_HERE")
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "8720233995:AAHjTDJXJHWbOhme4-lJdLiNdmmQXXWQS3g")
 DOWNLOAD_DIR = "downloads"
 os.makedirs(DOWNLOAD_DIR, exist_ok=True)
 
